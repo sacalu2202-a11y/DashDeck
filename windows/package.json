@@ -7,7 +7,8 @@
     "start": "electron .",
     "demo": "electron . --demo",
     "test": "node test/run-tests.js",
-    "dist": "electron-builder --win portable"
+    "dist": "electron-builder --win portable",
+    "dist:linux": "electron-builder --linux AppImage"
   },
   "dependencies": {
     "@material/material-color-utilities": "^0.3.0"
@@ -36,6 +37,13 @@
     },
     "artifactName": "DashDeck-${version}-portabil.${ext}",
     "compression": "normal",
-    "asar": true
+    "asar": true,
+    "linux": {
+      "target": "AppImage",
+      "icon": "build/icon.png",
+      "category": "Game",
+      "artifactName": "DashDeck-${version}-x86_64.${ext}",
+      "synopsis": "Launcher in stil consola, controlat din controler"
+    }
   }
 }

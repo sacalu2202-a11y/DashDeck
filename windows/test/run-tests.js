@@ -593,12 +593,193 @@ test('browser: doar http(s) si pagina de start', () => {
   assert.strictEqual(b.mapKey('F12'), null);
 });
 
+// ---------- Linux ----------
+test('linux: fisiere .desktop — citire, traducere, filtre', () => {
+  const df = require('../src/lib/desktopfile');
+  const txt = '\uFEFF# comentariu\n[Desktop Entry]\nType=Application\nName=Fișiere\nName[ro]=Fișierele mele\nExec=nemo %U\nIcon=folder\nCategories=Utility;\n\n[Desktop Action new]\nName=Altceva\nExec=rau\n';
+  const e = df.parseDesktop(txt);
+  assert.strictEqual(e.Exec, 'nemo %U');
+  assert.strictEqual(df.localized(e, 'Name', 'ro_RO.UTF-8'), 'Fișierele mele');
+  assert.strictEqual(df.localized(e, 'Name', 'en_US'), 'Fișiere');
+  const opt = { desktops: ['X-Cinnamon'], lang: 'en', which: c => c !== 'lipsa' };
+  assert.ok(df.desktopInfo(e, 'files.desktop', opt));
+  const mk = extra => df.parseDesktop('[Desktop Entry]\nType=Application\nName=X\nExec=x\n' + extra);
+  assert.strictEqual(df.desktopInfo(mk('NoDisplay=true'), 'x.desktop', opt), null);
+  assert.strictEqual(df.desktopInfo(mk('Terminal=true'), 'x.desktop', opt), null);
+  assert.strictEqual(df.desktopInfo(mk('OnlyShowIn=KDE;'), 'x.desktop', opt), null);
+  assert.ok(df.desktopInfo(mk('OnlyShowIn=GNOME;X-Cinnamon;'), 'x.desktop', opt));
+  assert.strictEqual(df.desktopInfo(mk('NotShowIn=X-Cinnamon;'), 'x.desktop', opt), null);
+  assert.strictEqual(df.desktopInfo(mk('TryExec=lipsa'), 'x.desktop', opt), null);
+  assert.strictEqual(df.desktopInfo(mk('Categories=Settings;X-Cinnamon-Settings-Panel;'), 'x.desktop', opt), null);
+  assert.strictEqual(df.desktopInfo(mk('Categories=Settings;DesktopSettings;'), 'x.desktop', opt), null);
+  assert.strictEqual(df.desktopInfo(mk(''), 'cinnamon-settings-sound.desktop', opt), null);
+  assert.strictEqual(df.desktopInfo(df.parseDesktop('[Desktop Entry]\nType=Link\nName=X\nURL=http://a'), 'x.desktop', opt), null);
+  const st = df.desktopInfo(df.parseDesktop('[Desktop Entry]\nType=Application\nName=ETS2\nExec=steam steam://rungameid/227300\nCategories=Game;'), 'e.desktop', opt);
+  assert.strictEqual(st.steamAppid, '227300');
+  assert.strictEqual(df.catFromCategories(['Game']), 'games');
+  assert.strictEqual(df.catFromCategories(['Network', 'WebBrowser']), 'web');
+  assert.strictEqual(df.catFromCategories(['AudioVideo', 'Player']), 'media');
+  assert.strictEqual(df.catFromCategories(['Utility']), null);
+});
+
+test('linux: linia Exec se imparte corect, fara %u %f', () => {
+  const { splitExec } = require('../src/lib/desktopfile');
+  assert.deepStrictEqual(splitExec('firefox %u'), ['firefox']);
+  assert.deepStrictEqual(splitExec('"/opt/My Game/run.sh" --full %F'), ['/opt/My Game/run.sh', '--full']);
+  assert.deepStrictEqual(splitExec('sh -c "echo \\"a b\\""'), ['sh', '-c', 'echo "a b"']);
+  assert.deepStrictEqual(splitExec('app --pct=100%%'), ['app', '--pct=100%']);
+  assert.deepStrictEqual(splitExec('flatpak run --command=x org.App @@u %U @@'), ['flatpak', 'run', '--command=x', 'org.App', '@@u', '@@']);
+});
+
+test('linux: nmcli — retele, conexiuni salvate, cablu', () => {
+  const ls = require('../src/lib/linuxsys');
+  assert.deepStrictEqual(ls.splitTerse('*:Casa\\:Mea:80:WPA2'), ['*', 'Casa:Mea', '80', 'WPA2']);
+  const nets = ls.parseNmcliWifi('*:Casa_5G:100:WPA2\n :Casa:99:WPA2\n ::97:WPA2\n :Casa:40:WPA2\n :Cafenea:35:\n :Firma:60:WPA2 802.1X\n :Nou:70:WPA3\n');
+  assert.deepStrictEqual(nets.map(n => n.ssid), ['Casa_5G', 'Casa', 'Nou', 'Firma', 'Cafenea']);
+  assert.strictEqual(nets[0].connected, true);
+  assert.strictEqual(nets[1].signal, 99);
+  assert.strictEqual(nets.find(n => n.ssid === 'Cafenea').auth, 'Open');
+  assert.strictEqual(nets.find(n => n.ssid === 'Nou').auth, 'WPA3-Personal');
+  assert.deepStrictEqual(ls.nmWifiKind(''), { unsupported: false, open: true });
+  assert.deepStrictEqual(ls.nmWifiKind('WPA2 802.1X'), { unsupported: true, open: false });
+  assert.deepStrictEqual(ls.nmWifiKind('WPA1 WPA2'), { unsupported: false, open: false });
+  assert.deepStrictEqual(ls.parseNmcliConnections('Auto Casa_5G:802-11-wireless\nlo:loopback\nWired connection 1:802-3-ethernet\nA\\:B:802-11-wireless\n'), ['Auto Casa_5G', 'A:B']);
+  assert.strictEqual(ls.nmcliHasWired('wifi:connected:Auto X\nethernet:unavailable:\n'), false);
+  assert.strictEqual(ls.nmcliHasWired('ethernet:connected:Wired connection 1\n'), true);
+});
+
+test('linux: volum (wpctl / pactl) si taste media', () => {
+  const ls = require('../src/lib/linuxsys');
+  assert.deepStrictEqual(ls.parseWpctlVolume('Volume: 0.40\n'), { volume: 40, muted: false });
+  assert.deepStrictEqual(ls.parseWpctlVolume('Volume: 1.00 [MUTED]'), { volume: 100, muted: true });
+  assert.strictEqual(ls.parseWpctlVolume('nimic'), null);
+  assert.deepStrictEqual(ls.linuxKeyCommand('volup'), ['wpctl', ['set-volume', '-l', '1.0', '@DEFAULT_AUDIO_SINK@', '10%+']]);
+  assert.strictEqual(ls.linuxKeyCommand('mute')[1][2], 'toggle');
+  assert.strictEqual(ls.linuxKeyCommand('playpause')[0], 'playerctl');
+  assert.strictEqual(ls.linuxKeyCommand('rm -rf'), null);
+  assert.strictEqual(ls.pactlKeyCommand('voldown')[1][2], '-10%');
+});
+
+test('linux: ferestre noi (wmctrl) si procese din folderul jocului', () => {
+  const ls = require('../src/lib/linuxsys');
+  const before = ls.parseWmctrl('0x0120003e  0 2080   pc Desktop\n0x03600002 -1 0      pc macos-widgets\n0x03a00004  0 2855   pc Terminal — claude');
+  assert.deepStrictEqual(before[0], { xid: '0x0120003e', desktop: 0, pid: 2080, title: 'Desktop' });
+  const now = before.concat(ls.parseWmctrl('0x04000001  0 900   pc DashDeck\n0x05000001  0 3000   pc Firefox\n0x05000002 -1 3001   pc panou'));
+  assert.deepStrictEqual(ls.newWindows(before, now, [900]).map(w => w.title), ['Firefox']);
+  const dir = '/home/u/.local/share/Steam/steamapps/common/Joc';
+  assert.ok(ls.procInDir({ comm: 'joc.x86_64', exe: dir + '/bin/joc.x86_64', cwd: '/', cmdline: [] }, dir));
+  assert.ok(ls.procInDir({ comm: 'wine64-preload', exe: '/x/wine', cwd: '/', cmdline: ['Z:\\x', dir + '/Joc.exe'] }, dir));
+  assert.ok(!ls.procInDir({ comm: 'steam', exe: dir + '/x', cwd: dir, cmdline: [] }, dir));
+  assert.ok(!ls.procInDir({ comm: 'bash', exe: '/usr/bin/bash', cwd: dir + 'Alt', cmdline: [] }, dir));
+});
+
+test('linux: ferestrele urmarite raman cele aparute la pornire', () => {
+  const ls = require('../src/lib/linuxsys');
+  const W = (xid, pid, title) => ({ xid, desktop: 0, pid, title });
+  const before = [W('0x1', 10, 'Desktop')];
+  const comm = pid => ({ 50: 'steamwebhelper', 20: 'joc' }[pid] || 'x');
+  const track = new Set();
+  // la 5 secunde: apare jocul si fereastra Steam (ignorata)
+  let w = ls.trackedWindows(track, before, before.concat([W('0x2', 20, 'Joc'), W('0x5', 50, 'Steam')]), [900], 5000, comm);
+  assert.deepStrictEqual(w.map(x => x.xid), ['0x2']);
+  // dupa blocare: o fereastra noua a altui program nu conteaza, una noua a jocului da
+  w = ls.trackedWindows(track, before, before.concat([W('0x2', 20, 'Joc'), W('0x3', 30, 'Fisiere'), W('0x4', 20, 'Joc - setari')]), [900], ls.LOCK_MS + 1000, comm);
+  assert.deepStrictEqual(w.map(x => x.xid), ['0x2', '0x4']);
+  // jocul s-a inchis, ramane doar managerul de fisiere: 0 => launcherul revine
+  w = ls.trackedWindows(track, before, before.concat([W('0x3', 30, 'Fisiere')]), [900], ls.LOCK_MS + 5000, comm);
+  assert.strictEqual(w.length, 0);
+});
+
+test('linux: sesiunea procesului si procesele lui DashDeck (AppImage)', () => {
+  const ls = require('../src/lib/linuxsys');
+  assert.deepStrictEqual(ls.parseProcStat('1234 (Web Content (x)) S 1 1234 1234 0 -1'), { ppid: 1, sid: 1234 });
+  assert.strictEqual(ls.parseProcStat('gunoi'), null);
+  const self = { pid: 100, ppid: 99, appimage: '/home/u/Applications/DashDeck.AppImage', appdir: '/tmp/.mount_DashDeXYZ' };
+  assert.ok(ls.isSelfProc({ pid: 100 }, self));
+  assert.ok(ls.isSelfProc({ pid: 5, exe: '/home/u/Applications/DashDeck.AppImage', cmdline: [] }, self));
+  assert.ok(ls.isSelfProc({ pid: 6, exe: '/tmp/.mount_DashDeXYZ/dashdeck', cmdline: [] }, self));
+  assert.ok(!ls.isSelfProc({ pid: 7, exe: '/home/u/Applications/Joc.AppImage', cmdline: ['/home/u/Applications/Joc.AppImage'] }, self));
+  // folderul ~/Applications nu e folosit pentru urmarire: procInDir ar prinde si DashDeck, de aceea programele manuale merg pe sesiune
+  assert.ok(ls.procInDir({ comm: 'DashDeck.AppIma', exe: '/home/u/Applications/DashDeck.AppImage', cwd: '/', cmdline: [] }, '/home/u/Applications'));
+});
+
+test('linux: foldere sigure, laptop, pornire automata', () => {
+  const ls = require('../src/lib/linuxsys');
+  const h = '/home/u';
+  assert.strictEqual(ls.linuxSafeDir('/usr/bin', h), null);
+  assert.strictEqual(ls.linuxSafeDir('/', h), null);
+  assert.strictEqual(ls.linuxSafeDir('/home/u/', h), null);
+  assert.strictEqual(ls.linuxSafeDir('/home/u/Downloads', h), null);
+  assert.strictEqual(ls.linuxSafeDir('C:\\Jocuri', h), null);
+  assert.strictEqual(ls.linuxSafeDir('/home/u/Jocuri/Joc/', h), '/home/u/Jocuri/Joc');
+  assert.strictEqual(ls.linuxSafeDir('/opt/m3play', h), '/opt/m3play');
+  assert.deepStrictEqual(ls.laptopInfoFromSys('10\n', [{ type: 'Mains' }, { type: 'Battery\n', scope: '' }]), { battery: true, chassis: [10] });
+  assert.deepStrictEqual(ls.laptopInfoFromSys('', [{ type: 'Battery', scope: 'Device' }]), { battery: false, chassis: [] });
+  assert.strictEqual(isLaptopFrom(ls.laptopInfoFromSys('3', [])), false);
+  const a = ls.buildAutostart(['/home/u/Aplicatii/DashDeck 1.AppImage', '--x=100%']);
+  assert.ok(/^\[Desktop Entry\]\nType=Application\n/.test(a));
+  assert.ok(a.includes('Exec="/home/u/Aplicatii/DashDeck 1.AppImage" --x=100%%\n'));
+  assert.strictEqual(ls.quoteExecArg('a"b$c'), '"a\\"b\\$c"');
+});
+
+test('linux: scanarea .desktop pe foldere (prioritate, filtre, Waydroid)', async () => {
+  const L = require('../src/linux');
+  const d1 = tmp(), d2 = tmp();
+  const w = (d, f, t) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), t); };
+  w(d1, 'joc.desktop', '[Desktop Entry]\nType=Application\nName=Jocul meu\nExec=joc\nCategories=Game;\n');
+  w(d2, 'joc.desktop', '[Desktop Entry]\nType=Application\nName=Varianta veche\nExec=joc\n');
+  w(d2, 'kde/editor.desktop', '[Desktop Entry]\nType=Application\nName=Editor\nExec=ed\n');
+  w(d2, 'ascuns.desktop', '[Desktop Entry]\nType=Application\nName=Ascuns\nExec=a\nNoDisplay=true\n');
+  w(d2, 'waydroid.com.app.desktop', '[Desktop Entry]\nType=Application\nName=Android\nExec=waydroid app launch x\n');
+  w(d2, 'firefox.desktop', '[Desktop Entry]\nType=Application\nName=Firefox\nExec=firefox %u\nCategories=Network;WebBrowser;\n');
+  w(d2, 'uninst.desktop', '[Desktop Entry]\nType=Application\nName=Uninstall Joc\nExec=u\n');
+  const items = await L.scanDesktopFiles({ dirs: [d1, d2], desktops: ['X-Cinnamon'], lang: 'ro', which: () => true });
+  const names = items.map(i => i.name).sort();
+  assert.deepStrictEqual(names, ['Editor', 'Firefox', 'Jocul meu']);
+  assert.strictEqual(items.find(i => i.name === 'Jocul meu').cat, 'games');
+  assert.strictEqual(items.find(i => i.name === 'Firefox').cat, 'web');
+  assert.ok(items.every(i => i.kind === 'desktop' && /^desktop:[0-9a-f]{12}$/.test(i.id) && fs.existsSync(i.file)));
+});
+
+test('linux: pictograme din tema (mostenire, hicolor, cale absoluta)', async () => {
+  const L = require('../src/linux');
+  const idx = L.parseIndexTheme('[Icon Theme]\nName=T\nInherits=hicolor\nDirectories=48x48/apps,scalable/apps\n\n[48x48/apps]\nSize=48\nContext=Applications\n\n[scalable/apps]\nSize=64\nType=Scalable\nContext=Applications\n');
+  assert.strictEqual(idx['Icon Theme'].Inherits, 'hicolor');
+  assert.strictEqual(idx['scalable/apps'].Type, 'Scalable');
+  const d = tmp();
+  const p = path.join(d, 'pic.png');
+  fs.writeFileSync(p, 'x');
+  const index = { themes: [new Map([['firefox', { file: '/t/firefox.svg', score: 1000 }]])], pixmaps: new Map([['vechi', '/usr/share/pixmaps/vechi.png']]) };
+  assert.strictEqual(L.resolveIcon(index, 'firefox'), 'file:///t/firefox.svg');
+  assert.strictEqual(L.resolveIcon(index, 'vechi'), 'file:///usr/share/pixmaps/vechi.png');
+  assert.strictEqual(L.resolveIcon(index, p), require('url').pathToFileURL(p).href);
+  assert.strictEqual(L.resolveIcon(index, 'lipsa'), null);
+});
+
+test('linux: jocurile adaugate manual pot avea cai Linux; erori pe intelesul tuturor', () => {
+  const { sanitize } = require('../src/lib/settings');
+  const m = sanitize({ manual: [
+    { id: 'manual:0123456789ab', name: 'Joc', path: '/home/u/Joc.AppImage', cat: 'games' },
+    { id: 'manual:0123456789ac', name: 'Rau', path: 'relativ/joc', cat: 'games' }
+  ] }).manual;
+  assert.deepStrictEqual(m.map(x => x.name), ['Joc']);
+  const e = Object.assign(new Error('x'), { code: 'EACCES' });
+  assert.ok(/drept de execuție/.test(friendlyLaunchError('manual', e, 'linux')));
+  assert.ok(/nu a fost găsit/.test(friendlyLaunchError('desktop', Object.assign(new Error('x'), { code: 'ENOENT' }), 'linux')));
+  assert.ok(/Windows a refuzat/.test(friendlyLaunchError('manual', e)));
+});
+
+test('retea: interfetele Waydroid si alte punti virtuale nu conteaza drept cablu', () => {
+  const net = { waydroid0: [{ family: 'IPv4', internal: false, address: '192.168.240.1' }], virbr0: [{ family: 'IPv4', internal: false, address: '192.168.122.1' }] };
+  assert.strictEqual(classifyNetwork(net, { ok: false }, false).type, 'none');
+});
+
 test('limba: engleza acopera toate textele cu diacritice din cod', () => {
   const i18n = require('../src/lib/i18n');
   const allow = new Set(['ăâîșț', 'închis', 'Fișierul nu mai există: ', 'Română', 'Limba: română.']);
   const re = /'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"/g;
   const left = [];
-  for (const f of ['src/renderer/app.js', 'main.js', 'src/lib/errors.js', 'src/lib/steamlib.js', 'src/lib/system.js']) {
+  for (const f of ['src/renderer/app.js', 'main.js', 'src/lib/errors.js', 'src/lib/steamlib.js', 'src/lib/system.js', 'src/linux.js']) {
     fs.readFileSync(path.join(__dirname, '..', f), 'utf8').split('\n').forEach((line, n) => {
       if (line.trim().startsWith('//')) return;
       let m;

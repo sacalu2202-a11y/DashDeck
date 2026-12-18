@@ -31,7 +31,7 @@ function parseWlan(text) {
 
 // ---------- starea retelei (pentru iconita din bara de sus) ----------
 
-const VIRTUAL_IFACE = /loopback|vethernet|vmware|virtualbox|vbox|hyper-v|wsl|bluetooth|tailscale|zerotier|vpn|\btap\b|\btun\b|docker|npcap/i;
+const VIRTUAL_IFACE = /loopback|vethernet|vmware|virtualbox|vbox|hyper-v|wsl|bluetooth|tailscale|zerotier|vpn|\btap\b|\btun\b|docker|npcap|waydroid|virbr|\bbr-|lxc|lxd|veth/i;
 
 // ifaces = rezultatul os.networkInterfaces(); wlan = parseWlan(...); internet = true/false
 function classifyNetwork(ifaces, wlan, internet) {

@@ -11,7 +11,7 @@ De ce există: un experiment de a vedea cât de departe se poate ajunge construi
 |---|---|---|
 | [`windows/`](windows) | DashDeck pentru Windows (Electron). Interfața, browserul integrat, teste. | Versiunea 1.0.0, funcționează |
 | [`android/`](android) | DashDeck TV pentru Android și Android TV (WebView + Kotlin). Aceeași interfață. | Versiunea 1.0.0, funcționează pe telefon și pe Android TV (Waydroid) |
-| `linux/` | Versiunea nativă pentru Linux (Linux Mint). | De făcut — vezi [`CLAUDE.md`](CLAUDE.md) |
+| [`linux/`](linux) | Scripturile de instalare pentru Linux (Linux Mint). Codul e în `windows/` (același Electron). | Versiunea 1.0.0, prima variantă |
 | [`docs/`](docs) | Note de proiect | |
 
 Interfața (HTML/CSS/JS) e **aceeași** peste tot: trăiește în `windows/src/renderer`, iar versiunea de Android o copiază
@@ -24,13 +24,14 @@ cu `python3 windows/android/make-assets.py`.
 - Browser integrat, cu cursor pe stick și tastatură pe ecran (fără DRM).
 - Poze, muzică și video în launcher.
 - Windows: scanează Steam, Epic, Start și Microsoft Store; panou rapid, overlay în joc, revenire în launcher după ce închizi jocul.
+- Linux: aplicațiile din meniu (.desktop, Flatpak, Snap) și Steam, revenire în launcher, volum, WiFi, oprire, pornire automată.
 - Android: pornește aplicațiile instalate, funcționează ca ecran principal (launcher), asistent de prima pornire cu permisiuni.
 
 ## Cum pornești
 
 - **Windows:** vezi [`windows/README.md`](windows/README.md) (dublu click pe `Porneste-DashDeck.bat`; testare cu `npm test` în `windows/`).
 - **Android:** vezi [`android/README.md`](android/README.md) (Android Studio → Open → folderul `android`).
-- **Linux:** încă nu există. Pe laptop se poate folosi deocamdată varianta Android prin Waydroid.
+- **Linux:** vezi [`linux/README.md`](linux/README.md) (`bash linux/Instaleaza-Linux.sh`, apoi DashDeck din meniu).
 
 ## Lucrul cu Claude Code
 

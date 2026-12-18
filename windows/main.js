@@ -19,9 +19,13 @@ const { buildPalette } = require('./src/lib/palette');
 const { dominantSeed } = require('./src/lib/color');
 const scanner = require('./src/scanner');
 const blib = require('./src/lib/browserlib');
+// Linux: implementarile proprii (aplicatii .desktop, nmcli, wpctl, wmctrl, systemctl).
+const IS_LINUX = process.platform === 'linux';
+const linux = IS_LINUX ? require('./src/linux') : null;
+const linuxsys = require('./src/lib/linuxsys');
 
-// --demo: porneste cu date inventate (merge si pe Mac/Linux). --laptop: simuleaza un laptop.
-const DEMO = process.argv.includes('--demo') || process.platform !== 'win32';
+// --demo: porneste cu date inventate (merge si pe Mac). --laptop: simuleaza un laptop.
+const DEMO = process.argv.includes('--demo') || !['win32', 'linux'].includes(process.platform);
 const FAKE_LAPTOP = process.argv.includes('--laptop');
 
 // Folderul cu setari ramane cel vechi (xmb-launcher), ca sa nu pierzi nimic la schimbarea numelui.
@@ -93,7 +97,34 @@ function psCount(mode, dir) {
       });
   });
 }
-function rememberGame(it) {
+// Linux: ce urmarim dupa pornire. 'dir' = procesele din folderul jocului (Steam, Proton, programe proprii);
+// 'win' = ferestrele noi aparute dupa pornire (aplicatiile din meniu, care pot rula din /usr/bin).
+// 'sid' = programele adaugate manual (AppImage, .sh, binar): procesele din sesiunea pornita de noi.
+function rememberGameLinux(it, before, pid) {
+  let dir = null;
+  if ((it.kind === 'steam' || it.kind === 'desktop') && it.dir) dir = linuxsys.linuxSafeDir(it.dir, os.homedir());
+  let lx = null;
+  if (dir) lx = { mode: 'dir', dir };
+  else if (it.kind === 'manual' && pid) lx = { mode: 'sid', sid: pid };
+  else if (before) lx = { mode: 'win', before, xids: [], track: new Set() };
+  currentGame = { id: it.id, name: it.name, startedAt: Date.now(), dir: null, lx };
+  watchGame(currentGame);
+}
+
+// Cate procese/ferestre ale jocului mai sunt deschise (null = nu putem verifica).
+async function linuxCount(g) {
+  if (!g.lx) return null;
+  if (g.lx.mode === 'dir') { const l = await linux.procsInDir(g.lx.dir); return l ? l.length : null; }
+  if (g.lx.mode === 'sid') { const l = await linux.procsInSession(g.lx.sid); return l ? l.length : null; }
+  const now = await linux.listWindows();
+  if (!now) return null;
+  const mine = linuxsys.trackedWindows(g.lx.track, g.lx.before, now, [process.pid], Date.now() - g.startedAt, linux.procComm);
+  g.lx.xids = mine.map(w => w.xid);
+  return mine.length;
+}
+
+function rememberGame(it, before, pid) {
+  if (IS_LINUX) { rememberGameLinux(it, before, pid); return; }
   let dir = it.dir || null;
   try {
     if (!dir && it.kind === 'manual' && !/\.lnk$/i.test(it.target)) dir = path.dirname(it.target);
@@ -110,13 +141,15 @@ function rememberGame(it) {
 // Verificam din 3 in 3 secunde; "s-a inchis" = nu mai e niciun proces din folderul lui de ~9 secunde
 // (unele jocuri pornesc prin mici lansatoare care se inchid si lasa jocul sa continue).
 function watchGame(g) {
-  if (!g.dir || DEMO || process.platform !== 'win32') return;
+  if (DEMO) return;
+  if (IS_LINUX ? !g.lx : (!g.dir || process.platform !== 'win32')) return;
+  const count = IS_LINUX ? () => linuxCount(g) : () => psCount('count', g.dir);
   let seen = false, gone = 0;
   const started = Date.now();
   const tick = async () => {
     if (currentGame !== g) return;                       // alt joc sau inchis din panou
     if (settings.get().returnAfterGame === false) { setTimeout(tick, 3000); return; }
-    const n = await psCount('count', g.dir);
+    const n = await count();
     if (currentGame !== g) return;
     if (n === null) { setTimeout(tick, 3000); return; }
     if (n > 0) { seen = true; gone = 0; }
@@ -152,7 +185,22 @@ let lastCombo = 0;
 let sigFile = '';
 
 function focusWindowByTitle(title) {
+  if (IS_LINUX) {
+    // Cinnamon poate refuza win.focus(); wmctrl aduce fereastra in fata sigur.
+    const w = BrowserWindow.getAllWindows().find(x => !x.isDestroyed() && x.getTitle() === title);
+    if (w) linux.focusXid(xidOf(w)); else linux.focusTitle(title);
+    return;
+  }
   try { fs.writeFileSync(sigFile, title, 'utf8'); } catch (e) { /* nu e grav */ }
+}
+
+// Linux (X11): identificatorul ferestrei, pentru wmctrl.
+function xidOf(w) {
+  try {
+    const h = w.getNativeWindowHandle();
+    const n = h.length >= 8 ? Number(h.readBigUInt64LE(0)) : h.readUInt32LE(0);
+    return n ? '0x' + n.toString(16) : null;
+  } catch (e) { return null; }
 }
 
 function startPadWatch() {
@@ -310,6 +358,7 @@ const deps = {
   platform: DEMO ? 'demo' : process.platform,
   readShortcutLink: p => shell.readShortcutLink(p),
   getIcon: async p => {
+    if (IS_LINUX && /\.desktop$/i.test(p)) return linux.iconForDesktopFile(p);
     try {
       const img = await app.getFileIcon(p, { size: 'large' });
       return img.isEmpty() ? null : img.toDataURL();
@@ -409,6 +458,7 @@ function steamChanged() {
 // Ce porneste Windows la autostart. Pachetat: chiar exe-ul (la varianta portabila, exe-ul
 // original, nu copia dezarhivata temporar). In dezvoltare: electron + folderul aplicatiei.
 function loginTarget() {
+  if (IS_LINUX && process.env.APPIMAGE) return { path: process.env.APPIMAGE, args: [] };
   if (!app.isPackaged) return { path: process.execPath, args: [app.getAppPath()] };
   return { path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: [] };
 }
@@ -433,8 +483,19 @@ function registerIpc() {
     const it = allItems().find(i => i.id === id);
     if (!it) return { ok: false, error: 'Elementul nu mai există. Rescanează lista din Setări.' };
     if (it.kind === 'browser') { openBrowser(); touchRecent(id); send('library:updated', publicLibrary()); return { ok: true }; }
+    // Linux: ferestrele deschise inainte de pornire, ca sa le recunoastem pe cele noi.
+    const before = IS_LINUX && !DEMO && (it.kind === 'desktop' || it.kind === 'manual') ? await linux.listWindows() : null;
+    let pid = null;
     try {
-      switch (it.kind) {
+      switch (IS_LINUX && it.kind === 'manual' ? 'manual-linux' : it.kind) {
+        case 'desktop':
+          if (!fs.existsSync(it.file)) throw new Error('Fișierul nu mai există: ' + it.file);
+          await linux.launchDesktopFile(it.file);
+          break;
+        case 'manual-linux':
+          if (!fs.existsSync(it.target)) throw new Error('Fișierul nu mai există: ' + it.target);
+          pid = await linux.launchFile(it.target);   // null pentru fisiere .desktop
+          break;
         case 'steam':
           await shell.openExternal('steam://rungameid/' + encodeURIComponent(it.appid));
           break;
@@ -475,7 +536,7 @@ function registerIpc() {
         default:
           throw new Error('Tip necunoscut: ' + it.kind);
       }
-      rememberGame(it);
+      rememberGame(it, before, pid);
       touchRecent(id);
       send('library:updated', publicLibrary());
       // In ecran complet, micsoram launcherul ca sa se vada jocul/programul pornit.
@@ -483,7 +544,7 @@ function registerIpc() {
       return { ok: true };
     } catch (e) {
       debugLog.add('lansare', (it.name || id) + ' (' + it.kind + '): ' + String(e.message || e));
-      return { ok: false, error: friendlyLaunchError(it.kind, e) };
+      return { ok: false, error: friendlyLaunchError(it.kind, e, process.platform) };
     }
   });
 
@@ -493,6 +554,11 @@ function registerIpc() {
     if (!currentGame) return null;
     const g = currentGame;
     let running = null;   // null = nu putem verifica
+    if (IS_LINUX && g.lx && !DEMO) {
+      const n = await linuxCount(g);
+      if (n !== null) { running = n > 0; if (!running && Date.now() - g.startedAt > 20000) { currentGame = null; if (settings.get().returnAfterGame !== false) returnToLauncher(g.name); return null; } }
+      return { name: g.name, startedAt: g.startedAt, canClose: true, running };
+    }
     if (g.dir && !DEMO && process.platform === 'win32') {
       const n = await psCount('count', g.dir);
       if (n !== null) { running = n > 0; if (!running && Date.now() - g.startedAt > 20000) { currentGame = null; if (settings.get().returnAfterGame !== false) returnToLauncher(g.name); return null; } }
@@ -502,6 +568,14 @@ function registerIpc() {
 
   ipcMain.handle('game:close', async () => {
     const g = currentGame;
+    if (IS_LINUX && g && g.lx && !DEMO) {
+      let n = 0;
+      if (g.lx.mode === 'dir' || g.lx.mode === 'sid') { n = await linux.killProcs(g.lx.mode === 'dir' ? { dir: g.lx.dir } : { sid: g.lx.sid }); if (n === null) return { ok: false }; }
+      else { await linuxCount(g); n = g.lx.xids.length; linux.closeXids(g.lx.xids); }
+      currentGame = null;
+      if (settings.get().returnAfterGame !== false) setTimeout(() => returnToLauncher(g.name), 800);
+      return { ok: true, closed: n };
+    }
     if (!g || !g.dir) return { ok: false };
     if (DEMO || process.platform !== 'win32') { currentGame = null; return { ok: true, demo: true }; }
     const n = await psCount('kill', g.dir);
@@ -575,8 +649,13 @@ function registerIpc() {
     if (key === 'fullscreen' && win) win.setFullScreen(value);
     if (key === 'overlayEnabled') { if (value) startPadWatch(); else stopPadWatch(); }
     if (key === 'autostart' && !DEMO) {
-      // Pornire odata cu Windows. `args` ii spune lui Electron ce aplicatie sa deschida.
-      try { app.setLoginItemSettings(Object.assign({ openAtLogin: value }, loginTarget())); } catch (e) { /* nu e grav */ }
+      if (IS_LINUX) {
+        // Linux: ~/.config/autostart/dashdeck.desktop (Electron nu stie singur pe Linux).
+        try { const t = loginTarget(); linux.setAutostart(value, [t.path].concat(t.args)); } catch (e) { debugLog.add('autostart', String(e.message || e)); return false; }
+      } else {
+        // Pornire odata cu Windows. `args` ii spune lui Electron ce aplicatie sa deschida.
+        try { app.setLoginItemSettings(Object.assign({ openAtLogin: value }, loginTarget())); } catch (e) { /* nu e grav */ }
+      }
     }
     return true;
   });
@@ -615,15 +694,17 @@ function registerIpc() {
     const r = await dialog.showOpenDialog(win, {
       title: tr('Alege jocul sau programul'),
       properties: ['openFile'],
-      filters: [{ name: tr('Programe (.exe, .lnk)'), extensions: ['exe', 'lnk'] }]
+      filters: IS_LINUX
+        ? [{ name: tr('Toate fișierele'), extensions: ['*'] }, { name: tr('Programe (AppImage, .sh, .desktop)'), extensions: ['AppImage', 'appimage', 'sh', 'desktop', 'x86_64'] }]
+        : [{ name: tr('Programe (.exe, .lnk)'), extensions: ['exe', 'lnk'] }]
     });
     if (r.canceled || !r.filePaths[0]) return null;
     const p = r.filePaths[0];
-    if (!/\.(exe|lnk)$/i.test(p)) return null;
-    const id = 'manual:' + crypto.createHash('sha1').update(p.toLowerCase()).digest('hex').slice(0, 12);
+    if (IS_LINUX ? !path.isAbsolute(p) : !/\.(exe|lnk)$/i.test(p)) return null;
+    const id = 'manual:' + crypto.createHash('sha1').update(IS_LINUX ? p : p.toLowerCase()).digest('hex').slice(0, 12);
     const list = settings.get().manual.slice();
     const existed = list.some(m => m.id === id);
-    const name = path.basename(p).replace(/\.(exe|lnk)$/i, '').replace(/_/g, ' ').trim() || 'Joc';
+    const name = path.basename(p).replace(/\.(exe|lnk|appimage|sh|desktop|x86_64)$/i, '').replace(/[_]/g, ' ').trim() || 'Joc';
     if (!existed) list.push({ id, name, path: p, cat: 'games' });
     settings.set({
       manual: list,
@@ -694,6 +775,7 @@ function registerIpc() {
   ipcMain.handle('power:do', (_e, action) => {
     if (!['sleep', 'restart', 'shutdown'].includes(action)) return { ok: false, error: 'Acțiune necunoscută' };
     if (DEMO) return { ok: true, demo: true };
+    if (IS_LINUX) return { ok: linux.power(action) };
     const go = (cmd, args) => {
       const c = spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true });
       c.on('error', () => {});
@@ -776,7 +858,9 @@ function registerIpc() {
   ipcMain.handle('system:key', (_e, action) => {
     const cmd = keyCommand(action);
     if (!cmd) return { ok: false };
-    if (DEMO || process.platform !== 'win32') return { ok: true, demo: true };
+    if (DEMO) return { ok: true, demo: true };
+    if (IS_LINUX) return { ok: linux.systemKey(action) };
+    if (process.platform !== 'win32') return { ok: true, demo: true };
     const c = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { stdio: 'ignore', windowsHide: true });
     c.on('error', () => {});
     return { ok: true };
@@ -808,6 +892,12 @@ function registerIpc() {
 
   ipcMain.handle('system:netstatus', async () => {
     if (DEMO) return { type: 'wifi', ssid: 'Rețea demo', signal: 80, internet: true };
+    if (IS_LINUX) {
+      const st = await linux.netStatus();
+      const base = st || sys.classifyNetwork(os.networkInterfaces(), null, false);
+      if (base.type === 'none') return Object.assign(base, { internet: false });
+      return Object.assign(base, { internet: await hasInternet() });
+    }
     if (process.platform !== 'win32') return { type: 'none', ssid: null, signal: null, internet: false };
     const w = await runNetsh(['wlan', 'show', 'interfaces']);
     const wlan = w.ok ? parseWlan(w.out) : { ok: false };
@@ -817,7 +907,7 @@ function registerIpc() {
   });
 
   ipcMain.handle('system:openLocation', () => {
-    if (DEMO) return false;
+    if (DEMO || IS_LINUX) return false;
     shell.openExternal('ms-settings:privacy-location').catch(() => {});
     if (win && settings.get().fullscreen) win.minimize();
     return true;
@@ -831,6 +921,11 @@ function registerIpc() {
         { ssid: 'Cafenea', signal: 35, auth: 'Open', known: false, connected: false, open: true, unsupported: false },
         { ssid: 'Birou-Firma', signal: 60, auth: 'WPA2-Enterprise', known: false, connected: false, open: false, unsupported: true }
       ] };
+    }
+    if (IS_LINUX) {
+      const r = await linux.wifiList();
+      if (r.ok && !r.networks.length) debugLog.add('wifi', 'Lista goala (nmcli).');
+      return r;
     }
     const [nets, prof, cur] = await Promise.all([
       runNetsh(['wlan', 'show', 'networks', 'mode=bssid']),
@@ -857,6 +952,10 @@ function registerIpc() {
     const bad = sys.validateWifi(ssid, password);
     if (bad) return { ok: false, error: bad };
     if (DEMO) return { ok: true, demo: true };
+    if (IS_LINUX) {
+      try { return await linux.wifiConnect(ssid, password, m => debugLog.add('wifi', m)); }
+      catch (e) { debugLog.add('wifi', 'Eroare: ' + (e && e.message || e)); return { ok: false, error: 'Conectarea a eșuat.' }; }
+    }
     let created = false;
     try {
       if (password !== null || (req && req.open)) {
@@ -1134,12 +1233,12 @@ app.whenReady().then(() => {
   loadManualIcons();
   Menu.setApplicationMenu(null);
 
-  isLaptopPromise = DEMO ? Promise.resolve(false) : scanner.detectLaptop();
+  isLaptopPromise = DEMO ? Promise.resolve(false) : (IS_LINUX ? linux.detectLaptop() : scanner.detectLaptop());
   registerIpc();
   registerBrowserIpc();
   createWindow();
   startPadWatch();
-  if (!DEMO) { try { globalShortcut.register(FAILSAFE_KEY, onPadCombo); } catch (e) { debugLog.add('panou', 'scurtatura de rezerva: ' + e.message); } }
+  if (!DEMO && process.platform === 'win32') { try { globalShortcut.register(FAILSAFE_KEY, onPadCombo); } catch (e) { debugLog.add('panou', 'scurtatura de rezerva: ' + e.message); } }
 
   // Arata imediat lista salvata, iar scanarea ruleaza in fundal.
   win.webContents.once('did-finish-load', () => { rescan(); });

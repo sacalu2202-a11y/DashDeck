@@ -277,14 +277,14 @@
   function settingsItems() {
     const s = state.settings;
     const R = {
-      addgame: { key: 'addgame', name: 'Adaugă joc sau program', sub: 'Alege un fișier .exe de pe calculator', glyph: 'plus', run: addManual },
+      addgame: { key: 'addgame', name: 'Adaugă joc sau program', sub: state.linux ? 'Alege un program, AppImage sau fișier .desktop' : 'Alege un fișier .exe de pe calculator', glyph: 'plus', run: addManual },
       wifi: { key: 'wifi', name: 'Rețea WiFi', sub: netLabel(state.net), glyph: 'web', run: () => (state.android ? api.openSystem('wifi') : openWifi()) },
       desktop: { key: 'desktop', name: 'Mod desktop', sub: 'Minimizează launcherul în bara de activități', glyph: 'desktop', run: () => api.minimize() },
       sleep: { key: 'sleep', name: 'Repaus', sub: 'Pune calculatorul în repaus', glyph: 'power', run: () => powerAction('sleep', 'Repaus') },
-      restart: { key: 'restart', name: 'Repornește calculatorul', sub: 'Repornire Windows', glyph: 'power', run: () => powerAction('restart', 'Repornire') },
-      shutdown: { key: 'shutdown', name: 'Oprește calculatorul', sub: 'Oprire Windows', glyph: 'power', run: () => powerAction('shutdown', 'Oprire') },
+      restart: { key: 'restart', name: 'Repornește calculatorul', sub: state.linux ? 'Repornire Linux' : 'Repornire Windows', glyph: 'power', run: () => powerAction('restart', 'Repornire') },
+      shutdown: { key: 'shutdown', name: 'Oprește calculatorul', sub: state.linux ? 'Oprire Linux' : 'Oprire Windows', glyph: 'power', run: () => powerAction('shutdown', 'Oprire') },
       quit: { key: 'quit', name: 'Ieșire din launcher', sub: 'Închide aplicația', glyph: 'power', run: () => api.quit() },
-      auto: { key: 'auto', name: 'Pornește odată cu Windows', sub: s.autostart ? 'Activat' : 'Dezactivat', glyph: 'power', run: toggleAutostart },
+      auto: { key: 'auto', name: state.linux ? 'Pornește odată cu calculatorul' : 'Pornește odată cu Windows', sub: s.autostart ? 'Activat' : 'Dezactivat', glyph: 'power', run: toggleAutostart },
       bg: { key: 'bg', name: 'Imagine de fundal', sub: s.background ? 'Schimbă imaginea' : 'Alege o imagine (JPG sau PNG)', glyph: 'photos', run: pickBackground },
       bgclear: { key: 'bgclear', name: 'Șterge imaginea de fundal', sub: 'Revino la culoarea temei', glyph: 'photos', run: clearBackground },
       themecolor: { key: 'themecolor', name: 'Culoarea temei', sub: colorName(s.themeColor) + (!s.themeColor || s.themeColor === 'auto' ? (state.backgroundUrl ? ' · din poza de fundal' : ' · culoarea lunii') : ''), glyph: 'palette', run: openThemeColor },
@@ -319,21 +319,21 @@
       dbginfo: { key: 'dbginfo', name: 'Informații sistem', sub: 'Versiuni, placă video, scanare, controler', glyph: 'settings', run: () => openDbg('info') },
       dbglog: { key: 'dbglog', name: 'Jurnal de erori', sub: 'Ultimele erori ale aplicației', glyph: 'settings', run: () => openDbg('log') },
       dbgsave: { key: 'dbgsave', name: 'Salvează raport pe Desktop', sub: 'Un fișier text pe care mi-l poți trimite', glyph: 'settings', run: saveReport },
-      aboutapp: { key: 'aboutapp', name: APP_NAME + ' ' + (state.version || ''), sub: state.android ? 'Launcher în stil consolă pentru Android' : 'Launcher în stil consolă pentru Windows', glyph: 'games', run: () => aboutText('Despre ' + APP_NAME, (state.android ? ABOUT_APP_ANDROID : ABOUT_APP) + '\n\nVersiunea ' + (state.version || '') + ' · ' + (state.isLaptop ? 'Laptop detectat' : 'Calculator desktop') + (state.demo ? ' · mod demo' : '')) },
+      aboutapp: { key: 'aboutapp', name: APP_NAME + ' ' + (state.version || ''), sub: state.android ? 'Launcher în stil consolă pentru Android' : state.linux ? 'Launcher în stil consolă pentru Linux' : 'Launcher în stil consolă pentru Windows', glyph: 'games', run: () => aboutText('Despre ' + APP_NAME, (state.android ? ABOUT_APP_ANDROID : state.linux ? ABOUT_APP_LINUX : ABOUT_APP) + '\n\nVersiunea ' + (state.version || '') + ' · ' + (state.isLaptop ? 'Laptop detectat' : 'Calculator desktop') + (state.demo ? ' · mod demo' : '')) },
       aboutwhy: { key: 'aboutwhy', name: 'De ce există', sub: 'Povestea proiectului', glyph: 'settings', run: () => aboutText('De ce există', ABOUT_WHY) },
       aboutby: { key: 'aboutby', name: 'Cine l-a făcut', sub: 'Scris de Claude, idei de la cimi', glyph: 'settings', run: () => aboutText('Cine l-a făcut', ABOUT_BY) },
       info: { key: 'info', name: 'Despre', sub: APP_NAME + ' ' + (state.version || '') + ' · ' + (state.isLaptop ? 'Laptop detectat' : 'Calculator desktop') + (state.demo ? ' · mod demo' : ''), glyph: 'settings', run: null }
     };
     const steamRows = [R.steam].concat(s.steamEnabled ? [R.steamkey, R.steamid].concat(steamReady() ? [R.steamrefresh] : []) : []);
     const PAGES = {
-      power: { name: 'Pornire și ieșire', sub: 'Mod desktop, repaus, oprire, ieșire, pornire cu Windows', glyph: 'power',
+      power: { name: 'Pornire și ieșire', sub: state.linux ? 'Mod desktop, repaus, oprire, ieșire, pornire automată' : 'Mod desktop, repaus, oprire, ieșire, pornire cu Windows', glyph: 'power',
         rows: [R.desktop, R.sleep, R.restart, R.shutdown, R.quit, R.auto, R.retgame] },
       look: { name: 'Aspect', sub: (s.mode === 'light' ? 'Deschis' : 'Închis') + ' · ' + colorName(s.themeColor).toLowerCase() + (s.waves === false ? '' : ' · valuri'), glyph: 'palette',
         rows: [R.layout, R.anim, R.uiscale, R.safemargin, R.bg].concat(state.backgroundUrl ? [R.bgclear] : [], [R.themecolor, R.mode, R.waves, R.fs]) },
       screens: { name: 'Ecrane', sub: 'Bun venit: ' + (s.welcomeScreen === false ? 'nu' : 'da') + ' · Repaus: ' + saverLabel(s.saverSecs === undefined ? 300 : s.saverSecs).toLowerCase(), glyph: 'desktop',
         rows: [R.welcome, R.saver] },
       audio: { name: 'Sunet și controler', sub: 'Sunete: ' + (s.sound === false ? 'nu' : 'da') + ' · Butoane: ' + (PAD_STYLE_SHORT[s.padStyle || 'ps']), glyph: 'games',
-        rows: state.android ? [R.snd, R.padstyle] : [R.snd, R.padstyle, R.ovon, R.ovmode] },
+        rows: state.android || state.linux ? [R.snd, R.padstyle] : [R.snd, R.padstyle, R.ovon, R.ovmode] },
       library: { name: 'Bibliotecă', sub: 'Foldere media, rescanare, elemente ascunse', glyph: 'folder',
         rows: state.android ? [R.mediaperm, R.scan, R.unhide] : [R.mediadirs, R.scan, R.unhide] },
       steam: { name: 'Steam', sub: s.steamEnabled ? 'Activată' : 'Dezactivată', glyph: 'steam', rows: steamRows },
@@ -352,6 +352,7 @@
   }
 
   const ABOUT_APP = 'DashDeck este un launcher pentru Windows, făcut ca să navighezi ușor cu controlerul. E gândit pentru oricine vrea să-și transforme PC-ul într-o consolă, fără mouse și tastatură: jocurile, programele, pozele, muzica și videoclipurile sunt într-un meniu simplu, ca pe un televizor.';
+  const ABOUT_APP_LINUX = 'DashDeck este un launcher pentru Linux, făcut ca să navighezi ușor cu controlerul. E gândit pentru un laptop sau PC folosit ca TV box sau consolă: jocurile, aplicațiile, pozele, muzica și videoclipurile sunt într-un meniu simplu, ca pe un televizor.';
   const ABOUT_APP_ANDROID = 'DashDeck este un launcher pentru Android, făcut ca să navighezi ușor cu controlerul. E gândit pentru televizoare și telefoane folosite ca o consolă: aplicațiile și jocurile sunt într-un meniu simplu, ca pe un televizor.';
   const ABOUT_WHY = 'Proiectul a pornit din curiozitatea lui cimi de a vedea cât de bine poate programa Claude, după ce a văzut multe aplicații reușite făcute cu el. Cu timpul a devenit o idee prea faină ca să rămână o simplă probă, așa că a fost dus până la capăt și șlefuit.';
   const ABOUT_BY = 'Programul a fost scris de Claude (Anthropic), pe baza ideilor, a testelor și a părerilor lui cimi.';
@@ -844,7 +845,7 @@
           { label: 'Deschide setările Windows de locație', run: () => api.openLocationSettings() },
           { label: 'Anulează', run: () => {} }
         ], 0, { text: 'Windows cere serviciile de localizare pornite ca să poată căuta rețele WiFi. Pornește „Servicii de localizare” și „Permite aplicațiilor desktop să îți acceseze locația”, apoi revino aici.' });
-      } else if (r && r.reason === 'wifioff') toast('WiFi-ul este oprit. Pornește-l din Windows (Setări rapide → WiFi), apoi caută din nou.');
+      } else if (r && r.reason === 'wifioff') toast(state.linux ? 'WiFi-ul este oprit. Pornește-l din pictograma de rețea din bara sistemului, apoi caută din nou.' : 'WiFi-ul este oprit. Pornește-l din Windows (Setări rapide → WiFi), apoi caută din nou.');
       else if (r && r.reason === 'nowifi') toast('Acest calculator nu are WiFi activ.');
       else toast('Nu am putut căuta rețele.');
       return;
@@ -1080,7 +1081,7 @@
     if (!ok) { toast('Nu am putut schimba setarea.'); return; }
     state.settings.autostart = next;
     refreshCurrent();
-    toast(next ? 'Launcherul va porni odată cu Windows.' : 'Pornirea automată a fost oprită.');
+    toast(next ? (state.linux ? 'Launcherul va porni odată cu calculatorul.' : 'Launcherul va porni odată cu Windows.') : 'Pornirea automată a fost oprită.');
   }
 
   // ---------- ecran de bun venit si ecran de repaus ----------
@@ -1652,7 +1653,7 @@
       ], 0, {
         text: 'Cheia API Steam e ca o parolă: cine o găsește poate face cereri către Steam în numele contului tău, iar tu poți pierde date sau poți fi abuzat. ' +
           'Nu o da nimănui și nu o posta nicăieri. Dacă o pierzi, o ștergi și faci alta pe steamcommunity.com/dev/apikey. ' +
-          (state.demo ? '' : 'Pe acest PC cheia se păstrează criptat, legată de contul tău de Windows.')
+          (state.demo ? '' : state.linux ? 'Pe acest PC cheia se păstrează criptat, în portofelul de parole al sistemului (dacă există).' : 'Pe acest PC cheia se păstrează criptat, legată de contul tău de Windows.')
       });
       return;
     }
@@ -1736,7 +1737,7 @@
     const rows = MEDIA_KINDS.map(k => {
       const m = state.media[k];
       const custom = (state.settings.mediaDirs || {})[k];
-      return { label: MEDIA_NAMES[k] + ': ' + (custom || 'folderul din Windows'), run: () => mediaDirMenu(k) };
+      return { label: MEDIA_NAMES[k] + ': ' + (custom || (state.linux ? 'folderul standard' : 'folderul din Windows')), run: () => mediaDirMenu(k) };
     });
     openMenu('Foldere media', rows, 0, { text: 'Alege de unde ia launcherul pozele, muzica și filmele.' });
   }
@@ -1750,13 +1751,13 @@
       delete state.media[kind];
       toast(MEDIA_NAMES[kind] + ': ' + r.dir);
     } }];
-    if (custom) list.push({ label: 'Folderul din Windows', run: async () => {
+    if (custom) list.push({ label: state.linux ? 'Folderul standard' : 'Folderul din Windows', run: async () => {
       await api.resetMediaDir(kind);
       const d = Object.assign({}, state.settings.mediaDirs); delete d[kind]; state.settings.mediaDirs = d;
       delete state.media[kind];
-      toast(MEDIA_NAMES[kind] + ': folderul din Windows.');
+      toast(MEDIA_NAMES[kind] + (state.linux ? ': folderul standard.' : ': folderul din Windows.'));
     } });
-    openMenu(MEDIA_NAMES[kind], list, 0, { text: custom || 'Folderul standard din Windows.' });
+    openMenu(MEDIA_NAMES[kind], list, 0, { text: custom || (state.linux ? 'Folderul standard al sistemului (Imagini, Muzică, Video).' : 'Folderul standard din Windows.') });
   }
 
   function openOptions() {
@@ -2155,7 +2156,9 @@
           : 'Nu am găsit niciun controler. Conectează-l din setările Bluetooth ale dispozitivului și apasă orice buton. Poți continua și prin atingere.')
         : (state.padConnected
           ? 'Controler găsit. Încearcă D-pad-ul sau stick-ul, apoi apasă ✕ ca să continui.'
-          : 'Nu am găsit niciun controler. Pornește DS4Windows, conectează controlerul și apasă orice buton. Poți continua și cu tastatura (Enter).'),
+          : state.linux
+            ? 'Nu am găsit niciun controler. Conectează-l prin Bluetooth sau USB și apasă orice buton. Poți continua și cu tastatura (Enter).'
+            : 'Nu am găsit niciun controler. Pornește DS4Windows, conectează controlerul și apasă orice buton. Poți continua și cu tastatura (Enter).'),
       rows: () => [{ label: 'Continuă', run: wizNext }, { label: 'Simboluri butoane: ' + padStyleLabel(), run: cyclePadStyle }]
     },
     {
@@ -2177,10 +2180,10 @@
     },
     {
       id: 'autostart',
-      title: () => 'Pornire cu Windows',
+      title: () => state.linux ? 'Pornire automată' : 'Pornire cu Windows',
       text: () => 'Vrei ca launcherul să se deschidă singur când pornești calculatorul?',
       rows: () => [
-        { label: 'Pornește odată cu Windows: ' + (state.settings.autostart ? 'da' : 'nu'), run: async () => { await toggleAutostart(); renderWizard(); } },
+        { label: (state.linux ? 'Pornește odată cu calculatorul: ' : 'Pornește odată cu Windows: ') + (state.settings.autostart ? 'da' : 'nu'), run: async () => { await toggleAutostart(); renderWizard(); } },
         { label: 'Continuă', run: wizNext }
       ]
     },
@@ -2256,7 +2259,7 @@
     const items = state.library.items;
     const games = items.filter(i => i.cat === 'games').length;
     wizScanText = 'Am găsit ' + games + ' jocuri și ' + (items.length - games) + ' programe. ' +
-      (state.android ? 'Ce nu vrei să apară poți ascunde din △.' : 'Pozele, muzica și filmele se iau automat din folderele Windows. Ce lipsește poți adăuga din Setări.');
+      (state.android ? 'Ce nu vrei să apară poți ascunde din △.' : state.linux ? 'Pozele, muzica și filmele se iau automat din folderele Imagini, Muzică și Video. Ce lipsește poți adăuga din Setări.' : 'Pozele, muzica și filmele se iau automat din folderele Windows. Ce lipsește poți adăuga din Setări.');
     if (state.wizard) renderWizard();
   }
 
@@ -2528,6 +2531,11 @@
     });
   }
 
+  // Pe Linux nu exista (inca) panoul peste joc; restul merge ca pe Windows.
+  function adaptLinux() {
+    state.linux = true;
+  }
+
   async function initBattery() {
     if (!state.isLaptop || !navigator.getBattery) return;
     try {
@@ -2578,6 +2586,7 @@
     state.isLaptop = st.isLaptop;
     state.demo = st.demo;
     state.version = st.version || '';
+    if (st.platform === 'linux') adaptLinux();
     if (st.platform === 'android') { adaptAndroid(); try { state.mediaPerm = !!(await api.mediaAccess()); } catch (e) { state.mediaPerm = false; } }
     state.library = st.library;
     state.backgroundUrl = st.backgroundUrl;

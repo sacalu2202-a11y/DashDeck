@@ -120,7 +120,7 @@ function sanitize(raw) {
       .filter(m => m && typeof m === 'object' &&
         typeof m.id === 'string' && /^manual:[0-9a-f]{12}$/.test(m.id) &&
         typeof m.name === 'string' && m.name.trim() && m.name.length <= 100 &&
-        typeof m.path === 'string' && m.path.length < 500 && /\.(exe|lnk)$/i.test(m.path) &&
+        typeof m.path === 'string' && m.path.length < 500 && (/\.(exe|lnk)$/i.test(m.path) || /^\/[^\0]+$/.test(m.path)) &&
         CATS.includes(m.cat))
       .slice(0, 500)
       .map(m => ({ id: m.id, name: m.name.trim(), path: m.path, cat: m.cat }));

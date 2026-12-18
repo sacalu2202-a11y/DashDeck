@@ -1,9 +1,16 @@
 'use strict';
 // Mesaje de eroare pe intelesul oricui, in loc de texte tehnice.
 
-function friendlyLaunchError(kind, err) {
+// platform: 'linux' pentru mesajele de Linux (implicit Windows, ca pana acum).
+function friendlyLaunchError(kind, err, platform) {
   const msg = String((err && err.message) || err || '');
   const code = err && err.code;
+  if (platform === 'linux') {
+    if (code === 'ENOENT' || /nu mai există|not found|no such file/i.test(msg)) return 'Fișierul nu a fost găsit. Poate a fost mutat sau dezinstalat. Rescanează lista din Setări.';
+    if (code === 'EACCES' || code === 'EPERM' || /drept de execuție|permission denied/i.test(msg)) return 'Fișierul nu are drept de execuție. Clic dreapta pe el → Proprietăți → Permisiuni → „Permite executarea”.';
+    if (kind === 'steam') return 'Nu am putut deschide Steam. Verifică dacă Steam este instalat.';
+    return 'Nu am putut porni aplicația' + (msg ? ' (' + msg.slice(0, 120) + ')' : '') + '.';
+  }
   if (code === 'ENOENT' || /nu mai există|not found|cannot find|no such file/i.test(msg)) {
     return 'Fișierul nu a fost găsit. Poate a fost mutat sau dezinstalat. Rescanează lista din Setări.';
   }
