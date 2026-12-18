@@ -244,6 +244,8 @@ function scanDemo() {
 // deps: { platform, readShortcutLink(path), getIcon(path) -> Promise<dataUrl|null> }
 async function scanAll(deps, opts) {
   opts = opts || {};
+  // Linux: aplicatiile din meniu (.desktop) si Steam, in src/linux.js
+  if (deps.platform === 'linux') return require('./linux').scanAll(scanSteam, opts.linux);
   if (deps.platform !== 'win32') return scanDemo();
 
   const steamPath = await findSteamPath();

@@ -86,4 +86,10 @@ orice schimbare Kotlin trebuie atent verificată și testată de utilizator în 
 
 - Windows 1.0.0: stabil. Limitări cunoscute: WiFi pe rețele noi nu se conectează; overlay-ul poate pâlpâi în jocuri cu ecran complet exclusiv.
 - Android 1.0.0: lansare aplicații, teme, browser, poze/muzică/video, asistent de prima pornire — testate de utilizator pe telefon și pe Android TV (Waydroid).
-- Linux: neînceput.
+- Linux 1.0.0 (prima variantă): scanare `.desktop` + Steam, pictograme din temă, pornire prin `gio launch`, revenire în launcher
+  (ferestre noi cu `wmctrl` / procese din folderul jocului Steam), volum `wpctl`/`playerctl`, WiFi `nmcli`, `systemctl`, autostart,
+  AppImage + `linux/Instaleaza-Linux.sh`. Cod: `windows/src/linux.js`, `src/lib/desktopfile.js`, `src/lib/linuxsys.js`, ramurile `IS_LINUX`
+  din `main.js`, `adaptLinux()` din `app.js`. Lipsește: panoul peste joc (overlay). De testat de utilizator: DS3 pe Bluetooth, jocuri Steam/Proton,
+  conectare WiFi la o rețea nouă.
+- Atenție Linux: Electron schimbă `XDG_CURRENT_DESKTOP` și adaugă `GDK_BACKEND`; `cleanEnv()` din `linux.js` le repune înainte de a porni
+  aplicații (altfel unele nu pornesc). npm 12 + Node 26 nu dezarhivează Electron la `npm install`: `linux/_comun.sh` o face manual.
