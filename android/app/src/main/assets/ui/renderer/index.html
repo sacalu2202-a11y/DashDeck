@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: file:; media-src 'self' file:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DashDeck</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="bg"></div>
+  <div id="veil"></div>
+  <canvas id="waves"></canvas>
+
+  <div id="ui">
+
+  <header id="topbar">
+    <span id="padchip" class="chip off" title="Controler neconectat" aria-label="Controler neconectat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 7.5h9a4.5 4.5 0 0 1 4.4 3.6l.9 4.2a2.4 2.4 0 0 1-4.1 2.1l-1.6-2.1H8l-1.6 2.1a2.4 2.4 0 0 1-4.1-2.1l.9-4.2a4.5 4.5 0 0 1 4.3-3.6z"/><path d="M8 10.6v3M6.5 12.1h3"/><circle cx="15.6" cy="11.3" r=".6"/><circle cx="17.6" cy="13" r=".6"/><path class="strike" d="M3.5 3.5l17 17"/></svg></span>
+    <span id="netchip" class="chip" hidden title="Rețea" aria-label="Rețea"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="wifi"><path class="a1" d="M8.6 14.6a4.8 4.8 0 0 1 6.8 0"/><path class="a2" d="M5.6 11.6a9 9 0 0 1 12.8 0"/><path class="a3" d="M2.6 8.6a13.2 13.2 0 0 1 18.8 0"/><circle cx="12" cy="18.2" r="1.3" class="dot"/></g><g class="lan"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="2.5" y="16" width="6" height="5" rx="1"/><rect x="15.5" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M5.5 16v-4h13v4"/></g><path class="strike" d="M3.5 3.5l17 17"/></svg></span>
+    <span id="battery" class="chip" hidden><svg viewBox="0 0 30 14" aria-hidden="true"><rect class="shell" x="1" y="1" width="24" height="12" rx="2.5"/><rect class="cap" x="26.5" y="4.5" width="2.5" height="5" rx="1"/><rect id="battFill" x="3" y="3" width="20" height="8" rx="1.2"/><path id="battBolt" hidden d="M15.5 2.5L9.5 8h4L12 11.5 18.5 6h-4z"/></svg><span id="battPct"></span></span>
+    <span id="clock"></span>
+  </header>
+
+  <main>
+    <div id="cats"></div>
+    <div id="items"></div>
+  </main>
+
+  <div id="hero" hidden><div id="heroName"></div><div id="heroSub"></div><div id="heroBtn"></div></div>
+
+  <div id="qTabs" hidden></div>
+  <aside id="options" hidden>
+    <div id="optTitle"></div>
+    <div id="optText" hidden></div>
+    <ul id="optList"></ul>
+  </aside>
+
+  <div id="nowplaying" hidden><span id="npEq"><i></i><i></i><i></i></span><span id="npTitle"></span><span id="npBar"><i id="npFill"></i></span></div>
+
+  <div id="viewer" hidden>
+    <img id="vImg" alt="" hidden>
+    <video id="vVid" hidden></video>
+    <div id="vTop"><span id="vTitle"></span><span id="vCount"></span></div>
+    <div id="vBig" hidden></div>
+    <div id="vCtl">
+      <div id="vProg" hidden><span id="vCur">0:00</span><div id="vBar"><i id="vFill"></i></div><span id="vDur">0:00</span></div>
+      <div id="vKeys"></div>
+    </div>
+  </div>
+
+  <div id="welcome" hidden>
+    <div id="wCard">
+      <div id="wTitle"></div>
+      <div id="wText"></div>
+      <ul id="wRows"></ul>
+      <div id="wDots"></div>
+      <div id="wKeys"><span>✕ Selectează</span><span>○ Înapoi</span><span>△ Sari peste</span></div>
+    </div>
+  </div>
+
+  <div id="fps" hidden></div>
+
+  <div id="dbg" hidden>
+    <div id="dbgCard">
+      <div id="dbgTitle"></div>
+      <div id="dbgBody"></div>
+      <div id="dbgKeys"></div>
+    </div>
+  </div>
+
+  <div id="splash" hidden>
+    <div id="spTop"><span id="spClock"></span><span id="spDate"></span></div>
+    <div id="spCard">
+      <div id="spName"></div>
+      <svg id="spPad" viewBox="0 0 420 250" aria-hidden="true">
+        <path class="pbody" d="M118 58 C82 58 52 84 40 142 C30 190 36 226 64 226 C90 226 102 196 124 176 L296 176 C318 196 330 226 356 226 C384 226 390 190 380 142 C368 84 338 58 302 58 Z"/>
+        <g class="part">
+          <circle cx="312" cy="82" r="7"/><circle cx="312" cy="118" r="7"/><circle cx="294" cy="100" r="7"/><circle cx="330" cy="100" r="7"/>
+        </g>
+        <g class="lay ps">
+          <path class="part" d="M101 82h14v11h11v14h-11v11h-14v-11h-11v-14h11z" transform="translate(0 0)"/>
+          <circle class="part" cx="165" cy="150" r="21"/><circle class="part" cx="255" cy="150" r="21"/>
+          <rect class="part" x="172" y="100" width="22" height="8" rx="4"/><rect class="part" x="226" y="100" width="22" height="8" rx="4"/>
+          <circle class="ring" cx="210" cy="118" r="11"/><circle class="ctr" cx="210" cy="118" r="11"/>
+          <text id="spLblPs" x="210" y="88" text-anchor="middle">PS</text>
+        </g>
+        <g class="lay xb">
+          <circle class="part" cx="118" cy="98" r="21"/>
+          <path class="part" d="M158 132h14v11h11v14h-11v11h-14v-11h-11v-14h11z" transform="translate(0 0)"/>
+          <circle class="part" cx="255" cy="150" r="21"/>
+          <circle class="part" cx="176" cy="100" r="6"/><circle class="part" cx="244" cy="100" r="6"/>
+          <circle class="ring" cx="210" cy="92" r="12"/><circle class="ctr" cx="210" cy="92" r="12"/>
+          <text id="spLblXb" x="210" y="66" text-anchor="middle">Guide</text>
+        </g>
+      </svg>
+      <div id="spHint">Apasă PS sau Enter</div>
+      <div id="spSub">sau ✕ / Start pe controler</div>
+    </div>
+  </div>
+
+  <div id="saver" hidden>
+    <div id="svBox">
+      <div id="svClock"></div>
+      <div id="svDate"></div>
+    </div>
+  </div>
+
+  <div id="prompt" hidden>
+    <div id="pCard">
+      <div id="pTitle"></div>
+      <div id="pText"></div>
+      <input id="pInput" type="text" autocomplete="off" spellcheck="false">
+      <div id="pErr"></div>
+      <div id="pKb"></div>
+      <div id="pKeys">✕ Tastă · □ Șterge · △ Spațiu · L1/R1 Cursor · Start Gata · ○ Renunță · (tastatura fizică merge și ea: Enter / Esc)</div>
+    </div>
+  </div>
+
+  <div id="toast" hidden></div>
+
+  <footer id="hints">
+    <span>✕ Selectează</span>
+    <span>○ Înapoi</span>
+    <span>△ Opțiuni</span>
+    <span>Select Meniu rapid</span>
+    <span>Start Căutare</span>
+    <span class="grow"></span>
+    <span id="navHint">← → categorii · ↑ ↓ elemente · L1/R1 salt</span>
+  </footer>
+
+  </div>
+
+  <div id="curtain"></div>
+
+  <script src="../android/android-libs.js"></script>
+  <script src="../android/android-shim.js"></script>
+  <script src="../lib/padkind.js"></script>
+  <script src="../lib/i18n.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

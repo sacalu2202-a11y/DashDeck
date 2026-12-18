@@ -1,0 +1,23 @@
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;font-family:system-ui,'Segoe UI',sans-serif;color:#ece6f5;user-select:none;cursor:default}
+#bar{position:absolute;top:0;left:0;right:0;height:64px;background:#1b1528;display:flex;align-items:center;gap:8px;padding:0 12px;box-sizing:border-box;border-bottom:1px solid #3d3650}
+button{height:44px;min-width:44px;border:0;border-radius:14px;background:#2a2536;color:#ece6f5;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;padding:0 10px;font-family:inherit}
+button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+button.hot,button.sel{background:#c796f8;color:#2a1650}
+button:disabled{opacity:.35}
+button.close{padding:0 16px}
+#url{flex:1;min-width:0;height:44px;border-radius:22px;border:2px solid transparent;background:#2a2536;color:#ece6f5;font-size:17px;padding:0 20px;font-family:inherit;outline:none;user-select:text}
+#url.hot,#url:focus{border-color:#c796f8}
+#load{position:absolute;left:0;bottom:0;height:3px;width:0;background:#c796f8;transition:width .3s;opacity:0}
+#load.on{opacity:1;width:70%;transition:width 6s cubic-bezier(.1,.7,.2,1)}
+#hint{position:absolute;left:14px;bottom:12px;padding:8px 16px;border-radius:18px;background:rgba(27,21,40,.82);font-size:14px;color:#cfc8dd;transition:opacity .4s}
+#hint.dim{opacity:.0}
+body.fs #bar,body.fs #hint{display:none}
+#kb{position:absolute;left:8%;right:8%;bottom:14px;background:rgba(27,21,40,.96);border:1px solid #3d3650;border-radius:22px;padding:14px;display:flex;flex-direction:column;gap:8px}
+#kb[hidden]{display:none}
+.kr{display:flex;gap:8px;justify-content:center}
+.k{height:54px;min-width:54px;padding:0 14px;border-radius:12px;background:#2a2536;display:flex;align-items:center;justify-content:center;font-size:21px;flex:0 0 auto}
+.k.w{flex:1;max-width:340px}
+.k.on{background:#c796f8;color:#2a1650}
+.k.on2{background:#4a3f66}
+#cur{position:absolute;left:0;top:0;pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));display:none;z-index:9}
+body.pad #cur{display:block}

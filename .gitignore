@@ -1,0 +1,21 @@
+# Node / Electron
+node_modules/
+dist/
+*.log
+
+# Android Studio / Gradle
+.gradle/
+.idea/
+.kotlin/
+local.properties
+**/build/
+!windows/build/
+*.apk
+*.aab
+
+# Fisiere de depanare personale
+DashDeck-debug-*.txt
+
+# Sistem
+.DS_Store
+Thumbs.db

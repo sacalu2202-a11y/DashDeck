@@ -1,0 +1,47 @@
+'use strict';
+const { contextBridge, ipcRenderer } = require('electron');
+
+// Singura legatura dintre interfata si restul sistemului.
+// Interfata nu primeste acces direct la fisiere sau la Node.js.
+contextBridge.exposeInMainWorld('xmb', {
+  getState: () => ipcRenderer.invoke('state:get'),
+  rescan: () => ipcRenderer.invoke('library:scan'),
+  launch: id => ipcRenderer.invoke('item:launch', id),
+  onGameEnded: cb => ipcRenderer.on('game:ended', (_e, name) => cb(name)),
+  overlayClose: () => ipcRenderer.invoke('overlay:close'),
+  onOverlayShow: cb => ipcRenderer.on('overlay:show', () => cb()),
+  onOverlayHidden: cb => ipcRenderer.on('overlay:hidden', () => cb()),
+  onPanelOpen: cb => ipcRenderer.on('panel:open', () => cb()),
+  gameCurrent: () => ipcRenderer.invoke('game:current'),
+  gameClose: () => ipcRenderer.invoke('game:close'),
+  hideItem: id => ipcRenderer.invoke('item:hide', id),
+  moveItem: (id, cat) => ipcRenderer.invoke('item:move', id, cat),
+  unhideAll: () => ipcRenderer.invoke('items:unhide'),
+  setSetting: (key, value) => ipcRenderer.invoke('settings:set', key, value),
+  buildTheme: (seed, mode) => ipcRenderer.invoke('theme:build', seed, mode),
+  pickBackground: () => ipcRenderer.invoke('bg:pick'),
+  clearBackground: () => ipcRenderer.invoke('bg:clear'),
+  addManual: () => ipcRenderer.invoke('manual:add'),
+  removeManual: id => ipcRenderer.invoke('manual:remove', id),
+  minimize: () => ipcRenderer.invoke('app:minimize'),
+  listMedia: kind => ipcRenderer.invoke('media:list', kind),
+  systemKey: action => ipcRenderer.invoke('system:key', action),
+  netStatus: () => ipcRenderer.invoke('system:netstatus'),
+  openLocationSettings: () => ipcRenderer.invoke('system:openLocation'),
+  setCover: id => ipcRenderer.invoke('cover:set', id),
+  clearCover: id => ipcRenderer.invoke('cover:clear', id),
+  pickMediaDir: kind => ipcRenderer.invoke('media:pickDir', kind),
+  resetMediaDir: kind => ipcRenderer.invoke('media:resetDir', kind),
+  steamRefresh: () => ipcRenderer.invoke('steam:refresh'),
+  steamInstall: appid => ipcRenderer.invoke('steam:install', appid),
+  wifiList: () => ipcRenderer.invoke('wifi:list'),
+  wifiConnect: req => ipcRenderer.invoke('wifi:connect', req),
+  debugInfo: () => ipcRenderer.invoke('debug:info'),
+  debugReport: info => ipcRenderer.invoke('debug:report', info),
+  debugLog: (source, message) => ipcRenderer.invoke('debug:log', source, message),
+  debugSave: info => ipcRenderer.invoke('debug:save', info),
+  power: action => ipcRenderer.invoke('power:do', action),
+  quit: () => ipcRenderer.invoke('app:quit'),
+  onLibrary: cb => ipcRenderer.on('library:updated', (_e, lib) => cb(lib)),
+  onScanState: cb => ipcRenderer.on('scan:state', (_e, on) => cb(!!on))
+});

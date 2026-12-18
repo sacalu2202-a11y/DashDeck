@@ -1,0 +1,41 @@
+{
+  "name": "xmb-launcher",
+  "version": "1.0.0",
+  "description": "DashDeck: launcher in stil meniu de consola pentru jocuri si programe, cu suport pentru controler",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "demo": "electron . --demo",
+    "test": "node test/run-tests.js",
+    "dist": "electron-builder --win portable"
+  },
+  "dependencies": {
+    "@material/material-color-utilities": "^0.3.0"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "local.dashdeck.app",
+    "productName": "DashDeck",
+    "files": [
+      "main.js",
+      "preload.js",
+      "preload-browser.js",
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "build/icon.ico"
+    },
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "artifactName": "DashDeck-${version}-portabil.${ext}",
+    "compression": "normal",
+    "asar": true
+  }
+}
